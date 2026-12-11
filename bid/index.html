@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bid Builder · Rizzolo Tools</title><link rel="stylesheet" href="../app.css">
+<style>.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.g2{grid-template-columns:1fr}}td input,td select{padding:4px 8px}td.c{width:130px}td.k{width:120px}.chat{max-height:220px;overflow:auto}
+@media print{body{background:#fff;color:#000}.noprint,.top a,#warn{display:none!important}.card{border:1px solid #bbb;background:#fff}input,textarea,select{border:none;background:none;color:#000;padding:0}.muted{color:#444}}</style></head><body><div class="wrap">
+<div class="top"><h1>Contractor Bid Builder</h1><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<div class="card noprint"><label>Paste a contractor's bid, or tell the assistant what to change</label><textarea id="q" placeholder="e.g. Kitchen remodel $18,500, replace roof $12,000, permits $850"></textarea>
+<div class="row" style="margin-top:12px"><div><input type="file" id="f" accept="application/pdf,image/*"></div><button class="btn" id="go">Update bid</button></div><div class="chat muted" id="log" style="margin-top:12px"></div></div>
+<div class="card"><div class="g2"><div><label>Contractor</label><input data-p="contractor.name"></div><div><label>License</label><input data-p="contractor.license"></div><div><label>Phone</label><input data-p="contractor.phone"></div><div><label>Email</label><input data-p="contractor.email"></div></div><div style="margin-top:12px"><label>Contractor address</label><input data-p="contractor.address"></div></div>
+<div class="card"><div class="g2"><div><label>Property</label><input data-p="property"></div><div><label>Owner</label><input data-p="owner"></div></div><div class="g2" style="margin-top:12px"><div><label>Footprint (sq ft)</label><input data-p="footprint" type="number" min="0"></div><div></div></div><div style="margin-top:12px"><label>Scope of work</label><textarea data-p="scope"></textarea></div></div>
+<div class="card"><table id="lines"></table><div class="row noprint" style="margin-top:12px"><button class="btn ghost" id="add">+ Add line</button><button class="btn ghost" id="print">Print / save PDF</button><button class="btn ghost" id="copy">Copy JSON</button><button class="btn ghost" id="reset">Clear</button></div></div>
+<div class="card" id="tot"></div></div>
+<script src="../ai-core.js"></script><script src="../common.js"></script>
+<script>
+const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}
+const CATS=AICore.builtinVars().bidCats.split(" | "),$$=n=>"$"+(+n||0).toLocaleString(undefined,{maximumFractionDigits:0});
+const blank=()=>({contractor:{name:"",address:"",phone:"",email:"",license:""},property:"",owner:"",footprint:"",scope:"",lines:[]});
+let bid=Object.assign(blank(),JSON.parse(localStorage.getItem("rz.bid")||"{}")),chat=[];
+const get=(o,p)=>p.split(".").reduce((a,k)=>a&&a[k],o),set=(o,p,v)=>{const k=p.split(".");const l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v};
+const save=()=>localStorage.setItem("rz.bid",JSON.stringify(bid));
+function clean(b){const d=blank(),s=x=>x==null?"":String(x);const o=Object.assign(d,b||{});o.contractor=Object.assign(blank().contractor,(b&&b.contractor)||{});for(const k of Object.keys(o.contractor))o.contractor[k]=s(o.contractor[k]);for(const k of["property","owner","scope"])o[k]=s(o[k]);o.footprint=o.footprint===""?"":(+o.footprint||"");
+o.lines=(Array.isArray(o.lines)?o.lines:[]).map(l=>({desc:s(l.desc),cat:CATS.includes(l.cat)?l.cat:CATS[0],cost:Math.max(0,Math.round(+String(l.cost).replace(/[^0-9.]/g,"")||0))}));return o}
+function fill(){document.querySelectorAll("[data-p]").forEach(i=>i.value=get(bid,i.dataset.p)??"");lines();totals()}
+document.querySelectorAll("[data-p]").forEach(i=>i.oninput=()=>{set(bid,i.dataset.p,i.value);save();totals()});
+function lines(){const t=$("lines");t.innerHTML="<tr><th>Description</th><th>Category</th><th class=n>Cost</th><th class=noprint></th></tr>";bid.lines.forEach((l,i)=>{const r=t.insertRow();r.innerHTML=`<td><input></td><td class=c><select>${CATS.map(c=>`<option ${c===l.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></td><td class=k><input type=number min=0></td><td class=noprint><button class="btn ghost" aria-label="Remove line">×</button></td>`;
+const [d,c,k]=r.querySelectorAll("input,select");d.value=l.desc;k.value=l.cost;d.oninput=()=>{l.desc=d.value;save()};c.onchange=()=>{l.cat=c.value;save();totals()};k.oninput=()=>{l.cost=Math.max(0,+k.value||0);save();totals()};r.querySelector("button").onclick=()=>{bid.lines.splice(i,1);save();lines();totals()}})}
+function totals(){const sum=bid.lines.reduce((a,l)=>a+l.cost,0),by={};bid.lines.forEach(l=>by[l.cat]=(by[l.cat]||0)+l.cost);
+$("tot").innerHTML=`<div class="muted">Total bid</div><div class="big">${$$(sum)}</div>`+(bid.footprint?`<div class="muted">${$$(sum/bid.footprint)} per sq ft</div>`:"")+"<table style='margin-top:12px'>"+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td>${esc(c)}</td><td class=n>${$$(v)}</td><td class=n>${sum?Math.round(v/sum*100):0}%</td></tr>`).join("")+"</table>"}
+$("add").onclick=()=>{bid.lines.push({desc:"",cat:CATS[0],cost:0});save();lines()};
+$("reset").onclick=()=>{if(confirm("Clear the whole bid?")){bid=blank();save();fill()}};$("print").onclick=()=>window.print();
+$("copy").onclick=()=>navigator.clipboard.writeText(JSON.stringify(bid,null,2));
+function say(t,e){const d=document.createElement("div");d.textContent=t;if(e)d.className="warn";$("log").appendChild(d);$("log").scrollTop=1e9}
+$("go").onclick=async()=>{const t=$("q").value.trim(),f=$("f").files[0];if(!t&&!f)return;$("go").disabled=true;say("You: "+(t||"[attached "+f.name+"]"));
+try{const r=await AICore.run("bid-ai",{text:t||"Extract the bid from the attached file.",file:f,vars:{current:bid,history:chat.slice(-6).join("\n")}});const j=r.json||{};
+if(j.bid){bid=clean(j.bid);save();fill()}chat.push("User: "+t,"Assistant: "+(j.reply||""));say("Assistant: "+(j.reply||(j.bid?"Bid updated.":"No changes.")));$("q").value="";$("f").value=""}catch(e){say(e.message,1)}$("go").disabled=false};
+bid=clean(bid);fill();
+</script></body></html>
