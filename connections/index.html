@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Rizzolo · AI Connections</title>
+<style>
+:root{--bg:#13151a;--surface:#1a1d23;--surface2:#1e2128;--ink:#e8e8e8;--muted:#9aa1ab;--line:#2a2d35;--brand:#579bfc;--brand-dark:#a9c9ff;--accent:#1D9E75;--bad:#ff5a5a;--warn:#f0b34a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:16px 24px}header h1{margin:0;font-size:18px}header p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+nav{display:flex;gap:4px;padding:10px 24px 0;border-bottom:1px solid var(--line);background:var(--surface)}
+nav button{background:none;border:none;color:var(--muted);font:inherit;font-weight:600;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--brand)}
+main{max-width:1000px;margin:0 auto;padding:20px 24px 60px}.panel{display:none}.panel.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:15px}.muted{color:var(--muted);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:150px}
+label{font-size:12px;font-weight:600;color:var(--muted)}
+input,select,textarea{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;width:100%}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;min-height:140px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)}
+input[type=checkbox]{width:auto}.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink);font-weight:400}
+.btn{appearance:none;border:none;background:var(--brand);color:#0d1117;font:inherit;font-weight:700;padding:8px 14px;border-radius:9px;cursor:pointer}
+.btn.ghost{background:var(--surface2);color:var(--ink);border:1px solid var(--line);font-weight:600}.btn.bad{background:none;color:var(--bad);border:1px solid var(--line)}.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);color:var(--brand-dark);margin-left:6px}
+.tag.custom{color:var(--accent)}.tag.mod{color:var(--warn)}
+.fn-head{display:flex;gap:10px;align-items:center;cursor:pointer}.fn-head .t{flex:1}.fn-body{display:none;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.fn.open .fn-body{display:block}
+.ok{color:var(--accent)}.err{color:var(--bad)}.out{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:12px;max-height:480px;overflow:auto}
+.note{border-left:3px solid var(--warn);background:rgba(240,179,74,.07);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;color:var(--muted);margin-bottom:14px}
+.mt{margin-top:10px}code{background:var(--surface2);padding:1px 6px;border-radius:5px;color:var(--brand-dark);font-size:12.5px}
+</style></head>
+<body>
+<header><h1>🔌 AI Connections</h1>
+<p>Every AI call the portal makes, its prompt, and which AI runs it. Plug in your own Claude, Gemini, OpenAI or any compatible API — or build your own functions.</p></header>
+<nav id="tabs"><button data-t="conn" class="on">Connections</button><button data-t="fn">Functions &amp; prompts</button><button data-t="run">Run / test</button><button data-t="bk">Backup</button></nav>
+<main>
+<section class="panel on" id="p-conn">
+  <div class="note" id="seedNote" style="display:none;border-color:var(--accent)"><b>Linked to Claude.</b> Paste your Anthropic API key below (console.anthropic.com), then press Test. The portal tools now route through this connection. A claude.ai chat subscription does not include API access, so a separate API key is required.</div>
+  <div class="note"><b>Your keys stay in this browser</b> (localStorage) and are sent only to the provider you pick. Anyone with access to this browser profile can read them — use keys with spend limits, and don't use this page on shared computers. Uncheck "Remember keys" to keep them for this tab session only.</div>
+  <div id="conns"></div>
+  <div class="card"><h3>Add a connection</h3><div class="row">
+    <div class="field"><label>Provider</label><select id="newType"></select></div>
+    <button class="btn" id="addConn">+ Add</button></div></div>
+  <label class="chk"><input type="checkbox" id="remember"> Remember keys on this device</label>
+</section>
+
+<section class="panel" id="p-fn">
+  <div class="row" style="margin-bottom:12px"><div class="muted" style="flex:1">Built-in functions are what the live portal runs today (prompts reconstructed from how the tools behave). Edit a prompt to override it; “Reset” restores the original. Placeholders like <code>{{input}}</code> are filled in at run time.</div><button class="btn" id="newFn">+ New function</button></div>
+  <div id="fns"></div>
+</section>
+
+<section class="panel" id="p-run">
+  <div class="card">
+    <div class="row">
+      <div class="field"><label>Function</label><select id="runFn"></select></div>
+      <div class="field"><label>Connection override (optional)</label><select id="runConn"></select></div>
+    </div>
+    <div class="field mt"><label>Message / input (<code>{{input}}</code>)</label><textarea id="runText" style="min-height:90px"></textarea></div>
+    <div class="field mt"><label>Variables as JSON (e.g. <code>{"pageCount":12}</code>)</label><textarea id="runVars" style="min-height:60px">{}</textarea></div>
+    <div class="row mt"><div class="field"><label>File (PDF / image) <span id="fileNeed"></span></label><input type="file" id="runFile"></div>
+    <button class="btn" id="runBtn">▶ Run</button></div>
+  </div>
+  <div class="card" id="runOutCard" style="display:none"><h3>Result <span class="muted" id="runMeta"></span></h3><div class="out" id="runOut"></div>
+    <div class="row mt"><button class="btn ghost sm" id="copyOut">Copy</button></div></div>
+</section>
+
+<section class="panel" id="p-bk">
+  <div class="card"><h3>Export</h3><p class="muted">Saves your connections, prompt edits and custom functions as a JSON file.</p>
+    <label class="chk"><input type="checkbox" id="expKeys"> Include API keys (anyone with the file can use them)</label>
+    <div class="mt"><button class="btn" id="exp">⬇ Export config</button></div></div>
+  <div class="card"><h3>Import</h3><input type="file" id="impFile" accept=".json"><div class="muted mt" id="impMsg"></div></div>
+  <div class="card"><h3>Use my connection in the portal tools</h3>
+    <label class="chk"><input type="checkbox" id="orgLocal"> Doc Organizer — ✨ Auto-detect and ✂️ Split (<code>analyze-doc</code>, <code>split-doc</code>)</label>
+    <label class="chk mt"><input type="checkbox" id="asstLocal"> AI Assistant tab (<code>assistant-chat</code>)</label>
+    <label class="chk mt"><input type="checkbox" id="drLocal"> Document Review tab (<code>doc-review</code>, follow-ups use <code>assistant-chat</code>)</label>
+    <p class="muted mt">When a box is on, that tool calls your connection straight from the browser instead of the team server. It works when the tool and this page share browser storage (same site/origin). Local answers arrive all at once instead of streaming.</p></div>
+  <div class="card"><h3>Reset</h3><button class="btn bad" id="reset">Delete all connections, prompt edits and custom functions</button></div>
+</section>
+</main>
+
+<script src="../ai-core.js"></script>
+<script>
+"use strict";
+const A = window.AICore, $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let cfg = A.load(); const openFns = new Set();
+const persist = () => A.save(cfg);
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.t));
+  if (b.dataset.t === "run") renderRun();
+});
+
+/* ---- Connections ---- */
+$("newType").innerHTML = Object.entries(A.PROVIDER_TYPES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+$("addConn").onclick = () => {
+  const type = $("newType").value, t = A.PROVIDER_TYPES[type];
+  const p = { id: A.uid(), type, name: t.label.split(" (")[0], apiKey: "", baseUrl: t.base, model: t.model, enabled: true };
+  cfg.providers.push(p); if (!cfg.defaultProviderId) cfg.defaultProviderId = p.id; persist(); renderConns();
+};
+$("remember").checked = cfg.settings.rememberKeys;
+$("remember").onchange = e => { cfg.settings.rememberKeys = e.target.checked; persist(); };
+function renderConns() {
+  const box = $("conns");
+  if (!cfg.providers.length) { box.innerHTML = '<div class="card muted">No connections yet. Add Claude, Gemini, OpenAI or a compatible endpoint below.</div>'; renderFns(); return; }
+  box.innerHTML = cfg.providers.map(p => { const t = A.PROVIDER_TYPES[p.type];
+    return `<div class="card" data-id="${p.id}">
+    <div class="row"><div class="field"><label>Name</label><input data-k="name" value="${esc(p.name)}"></div>
+      <div class="field"><label>Model</label><input data-k="model" list="m-${p.type}" value="${esc(p.model)}" placeholder="model id"></div>
+      <div class="field" style="flex:2"><label>API key</label><input data-k="apiKey" type="password" autocomplete="off" value="${esc(p.apiKey)}" placeholder="${esc(t.keyHint)}"></div></div>
+    <div class="row mt"><div class="field" style="flex:2"><label>Base URL</label><input data-k="baseUrl" value="${esc(p.baseUrl)}"></div>
+      <label class="chk"><input type="radio" name="def" ${cfg.defaultProviderId === p.id ? "checked" : ""} data-def> Default</label>
+      <label class="chk"><input type="checkbox" data-k="enabled" ${p.enabled !== false ? "checked" : ""}> Enabled</label>
+      <button class="btn ghost sm" data-test>Test</button><button class="btn bad sm" data-del>Remove</button></div>
+    <div class="muted mt"><span class="tag">${esc(t.label)}</span> <span data-msg></span></div></div>`; }).join("") +
+    Object.entries(A.PROVIDER_TYPES).map(([k, v]) => `<datalist id="m-${k}">${v.models.map(m => `<option value="${esc(m)}">`).join("")}</datalist>`).join("");
+  box.querySelectorAll(".card[data-id]").forEach(card => {
+    const p = cfg.providers.find(x => x.id === card.dataset.id);
+    card.querySelectorAll("[data-k]").forEach(i => i.oninput = () => { p[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value.trim(); persist(); });
+    card.querySelector("[data-def]").onchange = () => { cfg.defaultProviderId = p.id; persist(); };
+    card.querySelector("[data-del]").onclick = () => { if (!confirm("Remove " + p.name + "?")) return; cfg.providers = cfg.providers.filter(x => x !== p); if (cfg.defaultProviderId === p.id) cfg.defaultProviderId = (cfg.providers[0] || {}).id; persist(); renderConns(); };
+    card.querySelector("[data-test]").onclick = async () => {
+      const m = card.querySelector("[data-msg]"); m.className = ""; m.textContent = "Testing…";
+      try { const out = await A.callProvider(p, { system: "Reply with exactly: ok", user: "ping", maxTokens: 400 }); m.className = "ok"; m.textContent = "✓ Connected — model replied: " + out.slice(0, 40); }
+      catch (e) { m.className = "err"; m.textContent = "✗ " + e.message; }
+    };
+  });
+  renderFns();
+}
+
+/* ---- Functions ---- */
+const FILE_MODES = { none: "No file", optional: "File optional", required: "File required" };
+function provOpts(sel) { return '<option value="">Default connection</option>' + cfg.providers.map(p => `<option value="${p.id}" ${sel === p.id ? "selected" : ""}>${esc(p.name)} (${esc(p.model)})</option>`).join(""); }
+function renderFns() {
+  const fns = A.allFunctions(cfg);
+  $("fns").innerHTML = fns.map(f => { const mod = f.builtin && cfg.functions[f.id] && (cfg.functions[f.id].system != null || cfg.functions[f.id].user != null);
+    return `<div class="card fn ${openFns.has(f.id) ? "open" : ""}" data-id="${esc(f.id)}">
+    <div class="fn-head"><div class="t"><b>${esc(f.name)}</b>${f.tool ? `<span class="tag">${esc(f.tool)}</span>` : ""}${f.builtin ? "" : '<span class="tag custom">custom</span>'}${mod ? '<span class="tag mod">edited</span>' : ""}<div class="muted">${esc(f.desc || "")}</div></div><span class="muted">▾</span></div>
+    <div class="fn-body">
+      ${f.contract ? `<div class="muted" style="margin-bottom:8px"><code>${esc(f.id)}</code> · ${esc(f.contract)}</div>` : `<div class="muted" style="margin-bottom:8px"><code>${esc(f.id)}</code></div>`}
+      <div class="row">
+        ${f.builtin ? "" : `<div class="field"><label>Name</label><input data-f="name" value="${esc(f.name)}"></div><div class="field"><label>Description</label><input data-f="desc" value="${esc(f.desc || "")}"></div>`}
+        <div class="field"><label>Runs on</label><select data-f="providerId">${provOpts(f.providerId)}</select></div>
+        <div class="field"><label>Model override</label><input data-f="model" value="${esc(f.model || "")}" placeholder="(connection's model)"></div>
+        <div class="field"><label>Reply format</label><select data-f="json"><option value="0" ${!f.json ? "selected" : ""}>Text / markdown</option><option value="1" ${f.json ? "selected" : ""}>JSON</option></select></div>
+        <div class="field"><label>File</label><select data-f="file">${Object.entries(FILE_MODES).map(([k, v]) => `<option value="${k}" ${f.file === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      </div>
+      <div class="field mt"><label>System prompt</label><textarea data-f="system">${esc(f.system)}</textarea></div>
+      <div class="field mt"><label>User message template</label><textarea data-f="user" style="min-height:50px">${esc(f.user || "{{input}}")}</textarea></div>
+      <div class="row mt"><button class="btn ghost sm" data-copy>Copy prompt</button><button class="btn ghost sm" data-tryit>Run…</button>
+        ${f.builtin ? '<button class="btn bad sm" data-reset>Reset to default</button>' : '<button class="btn bad sm" data-delfn>Delete</button>'}</div>
+    </div></div>`; }).join("");
+  $("fns").querySelectorAll(".fn").forEach(card => {
+    const id = card.dataset.id, fn = A.getFunction(id, cfg);
+    card.querySelector(".fn-head").onclick = () => { card.classList.toggle("open"); card.classList.contains("open") ? openFns.add(id) : openFns.delete(id); };
+    card.querySelectorAll("[data-f]").forEach(el => el.oninput = el.onchange = () => {
+      const k = el.dataset.f; let v = el.value;
+      if (k === "json") v = v === "1";
+      if (k === "providerId" || k === "model") v = v.trim() || undefined;
+      const target = fn.builtin ? (cfg.functions[id] = cfg.functions[id] || {}) : cfg.custom.find(c => c.id === id);
+      target[k] = v; persist();
+    });
+    const cp = card.querySelector("[data-copy]"); if (cp) cp.onclick = () => navigator.clipboard.writeText(card.querySelector('[data-f="system"]').value);
+    card.querySelector("[data-tryit]").onclick = () => { document.querySelector('#tabs [data-t="run"]').click(); $("runFn").value = id; renderRunHints(); };
+    const rs = card.querySelector("[data-reset]"); if (rs) rs.onclick = () => { delete cfg.functions[id]; persist(); renderFns(); };
+    const dl = card.querySelector("[data-delfn]"); if (dl) dl.onclick = () => { if (!confirm("Delete this function?")) return; cfg.custom = cfg.custom.filter(c => c.id !== id); persist(); renderFns(); };
+  });
+}
+$("newFn").onclick = () => {
+  const id = "custom-" + A.uid();
+  cfg.custom.push({ id, name: "My function", desc: "", system: "You are a helpful assistant for a mortgage team.\n\nTask: ...", user: "{{input}}", json: false, file: "optional" });
+  openFns.add(id); persist(); renderFns();
+};
+
+/* ---- Run ---- */
+function renderRun() {
+  const cur = $("runFn").value;
+  $("runFn").innerHTML = A.allFunctions(cfg).map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(""); if (cur) $("runFn").value = cur;
+  $("runConn").innerHTML = provOpts(""); renderRunHints();
+}
+function renderRunHints() { const f = A.getFunction($("runFn").value, cfg); $("fileNeed").textContent = f ? "— " + FILE_MODES[f.file || "optional"].toLowerCase() : ""; }
+$("runFn").onchange = renderRunHints;
+$("runBtn").onclick = async () => {
+  const btn = $("runBtn"); btn.disabled = true; btn.textContent = "Running…";
+  $("runOutCard").style.display = "block"; $("runOut").className = "out"; $("runOut").textContent = "…"; $("runMeta").textContent = "";
+  try {
+    let vars = {}; try { vars = JSON.parse($("runVars").value || "{}"); } catch (_) { throw new Error("Variables must be valid JSON"); }
+    const c = JSON.parse(JSON.stringify(cfg)); c.providers = cfg.providers; // keep keys
+    const ov = $("runConn").value; if (ov) { c.functions = Object.assign({}, c.functions); c.functions[$("runFn").value] = Object.assign({}, c.functions[$("runFn").value] || {}, { providerId: ov }); }
+    const r = await A.run($("runFn").value, { text: $("runText").value, file: $("runFile").files[0], vars, config: c });
+    $("runOut").textContent = r.json ? JSON.stringify(r.json, null, 2) : r.text; $("runMeta").textContent = "· " + r.provider + " · " + r.model;
+  } catch (e) { $("runOut").className = "out err"; $("runOut").textContent = e.message; }
+  btn.disabled = false; btn.textContent = "▶ Run";
+};
+$("copyOut").onclick = () => navigator.clipboard.writeText($("runOut").textContent);
+
+/* ---- Backup ---- */
+$("exp").onclick = () => {
+  const c = JSON.parse(JSON.stringify(cfg)); if (!$("expKeys").checked) c.providers.forEach(p => p.apiKey = "");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(c, null, 2)], { type: "application/json" })); a.download = "ai-connections.json"; a.click();
+};
+$("impFile").onchange = async e => {
+  try { const c = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(c.providers)) throw new Error("Not an AI Connections file");
+    cfg = Object.assign(A.blank(), c); cfg.settings = Object.assign(A.blank().settings, c.settings || {}); persist(); $("impMsg").className = "muted ok"; $("impMsg").textContent = "Imported."; init();
+  } catch (err) { $("impMsg").className = "muted err"; $("impMsg").textContent = err.message; }
+};
+$("orgLocal").onchange = e => { cfg.settings.organizerUseLocal = e.target.checked; persist(); };
+$("asstLocal").onchange = e => { cfg.settings.assistantUseLocal = e.target.checked; persist(); };
+$("drLocal").onchange = e => { cfg.settings.docReviewUseLocal = e.target.checked; persist(); };
+$("reset").onclick = () => { if (confirm("Delete everything?")) { cfg = A.blank(); persist(); init(); } };
+
+function seedClaude() {
+  if (localStorage.getItem(A.LS)) return;
+  const t = A.PROVIDER_TYPES.anthropic, id = A.uid();
+  cfg.providers = [{ id, type: "anthropic", name: "Claude", apiKey: "", baseUrl: t.base, model: t.model, enabled: true }];
+  cfg.defaultProviderId = id;
+  Object.assign(cfg.settings, { organizerUseLocal: true, assistantUseLocal: true, docReviewUseLocal: true });
+  persist(); $("seedNote").style.display = "block";
+}
+function init() { $("remember").checked = cfg.settings.rememberKeys; $("orgLocal").checked = !!cfg.settings.organizerUseLocal; $("asstLocal").checked = !!cfg.settings.assistantUseLocal; $("drLocal").checked = !!cfg.settings.docReviewUseLocal; renderConns(); }
+seedClaude(); init();
+</script>
+</body></html>
