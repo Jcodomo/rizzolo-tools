@@ -6,24 +6,28 @@
 <div class="row" style="margin-top:12px"><div><input type="file" id="f" accept="application/pdf,image/*"></div><button class="btn" id="go">Update bid</button></div><div class="chat muted" id="log" style="margin-top:12px"></div></div>
 <div class="card"><div class="g2"><div><label>Contractor</label><input data-p="contractor.name"></div><div><label>License</label><input data-p="contractor.license"></div><div><label>Phone</label><input data-p="contractor.phone"></div><div><label>Email</label><input data-p="contractor.email"></div></div><div style="margin-top:12px"><label>Contractor address</label><input data-p="contractor.address"></div></div>
 <div class="card"><div class="g2"><div><label>Property</label><input data-p="property"></div><div><label>Owner</label><input data-p="owner"></div></div><div class="g2" style="margin-top:12px"><div><label>Footprint (sq ft)</label><input data-p="footprint" type="number" min="0"></div><div></div></div><div style="margin-top:12px"><label>Scope of work</label><textarea data-p="scope"></textarea></div></div>
+<div class="card noprint"><label>Materials lean: <b id="lv"></b>%</label><input type="range" id="lean" min="0" max="30" step="1"><div class="muted">Shifts each line toward materials versus the typical labor share for that trade. Default 15%.</div></div>
 <div class="card"><table id="lines"></table><div class="row noprint" style="margin-top:12px"><button class="btn ghost" id="add">+ Add line</button><button class="btn ghost" id="print">Print / save PDF</button><button class="btn ghost" id="copy">Copy JSON</button><button class="btn ghost" id="reset">Clear</button></div></div>
 <div class="card" id="tot"></div></div>
 <script src="../ai-core.js"></script><script src="../common.js"></script>
 <script>
 const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}
+const LAB={"General / Other":50,"Demolition":75,"Framing & Carpentry":55,"Drywall":55,"Painting":70,"Flooring":40,"Tile":50,"Kitchen cabinets & counters":35,"Bath remodel":45,"Plumbing":55,"Electrical":55,"HVAC":45,"Roofing":45,"Windows & Doors":40,"Siding":45,"Masonry & Concrete":55,"Landscaping & Grading":60,"Appliances":15,"Permits & Fees":0};
 const CATS=AICore.builtinVars().bidCats.split(" | "),$$=n=>"$"+(+n||0).toLocaleString(undefined,{maximumFractionDigits:0});
 const blank=()=>({contractor:{name:"",address:"",phone:"",email:"",license:""},property:"",owner:"",footprint:"",scope:"",lines:[]});
 let bid=Object.assign(blank(),JSON.parse(localStorage.getItem("rz.bid")||"{}")),chat=[];
 const get=(o,p)=>p.split(".").reduce((a,k)=>a&&a[k],o),set=(o,p,v)=>{const k=p.split(".");const l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v};
+let lean=+(localStorage.getItem("rz.lean")||15);
+function split(cost,cat){const lp=LAB[cat]??50,k=lean/100,l=lp*(1-k),m=(100-lp)*(1+k),lab=cost*(l/((l+m)||1));return{lab,mat:cost-lab}}
 const save=()=>localStorage.setItem("rz.bid",JSON.stringify(bid));
 function clean(b){const d=blank(),s=x=>x==null?"":String(x);const o=Object.assign(d,b||{});o.contractor=Object.assign(blank().contractor,(b&&b.contractor)||{});for(const k of Object.keys(o.contractor))o.contractor[k]=s(o.contractor[k]);for(const k of["property","owner","scope"])o[k]=s(o[k]);o.footprint=o.footprint===""?"":(+o.footprint||"");
 o.lines=(Array.isArray(o.lines)?o.lines:[]).map(l=>({desc:s(l.desc),cat:CATS.includes(l.cat)?l.cat:CATS[0],cost:Math.max(0,Math.round(+String(l.cost).replace(/[^0-9.]/g,"")||0))}));return o}
 function fill(){document.querySelectorAll("[data-p]").forEach(i=>i.value=get(bid,i.dataset.p)??"");lines();totals()}
 document.querySelectorAll("[data-p]").forEach(i=>i.oninput=()=>{set(bid,i.dataset.p,i.value);save();totals()});
-function lines(){const t=$("lines");t.innerHTML="<tr><th>Description</th><th>Category</th><th class=n>Cost</th><th class=noprint></th></tr>";bid.lines.forEach((l,i)=>{const r=t.insertRow();r.innerHTML=`<td><input></td><td class=c><select>${CATS.map(c=>`<option ${c===l.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></td><td class=k><input type=number min=0></td><td class=noprint><button class="btn ghost" aria-label="Remove line">×</button></td>`;
-const [d,c,k]=r.querySelectorAll("input,select");d.value=l.desc;k.value=l.cost;d.oninput=()=>{l.desc=d.value;save()};c.onchange=()=>{l.cat=c.value;save();totals()};k.oninput=()=>{l.cost=Math.max(0,+k.value||0);save();totals()};r.querySelector("button").onclick=()=>{bid.lines.splice(i,1);save();lines();totals()}})}
-function totals(){const sum=bid.lines.reduce((a,l)=>a+l.cost,0),by={};bid.lines.forEach(l=>by[l.cat]=(by[l.cat]||0)+l.cost);
-$("tot").innerHTML=`<div class="muted">Total bid</div><div class="big">${$$(sum)}</div>`+(bid.footprint?`<div class="muted">${$$(sum/bid.footprint)} per sq ft</div>`:"")+"<table style='margin-top:12px'>"+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td>${esc(c)}</td><td class=n>${$$(v)}</td><td class=n>${sum?Math.round(v/sum*100):0}%</td></tr>`).join("")+"</table>"}
+function lines(){const t=$("lines");t.innerHTML="<tr><th>Description</th><th>Category</th><th class=n>Cost</th><th class=n>Materials / Labor</th><th class=noprint></th></tr>";bid.lines.forEach((l,i)=>{const r=t.insertRow();r.innerHTML=`<td><input></td><td class=c><select>${CATS.map(c=>`<option ${c===l.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></td><td class=k><input type=number min=0></td><td class="n muted" data-s></td><td class=noprint><button class="btn ghost" aria-label="Remove line">×</button></td>`;
+const [d,c,k]=r.querySelectorAll("input,select"),sp=r.querySelector("[data-s]"),us=()=>{const x=split(l.cost,l.cat);sp.textContent=$$(x.mat)+" / "+$$(x.lab)};us();d.value=l.desc;k.value=l.cost;d.oninput=()=>{l.desc=d.value;save()};c.onchange=()=>{l.cat=c.value;save();us();totals()};k.oninput=()=>{l.cost=Math.max(0,+k.value||0);save();us();totals()};r.querySelector("button").onclick=()=>{bid.lines.splice(i,1);save();lines();totals()}})}
+function totals(){const sum=bid.lines.reduce((a,l)=>a+l.cost,0),by={};let M=0,L=0;bid.lines.forEach(l=>{const x=split(l.cost,l.cat);M+=x.mat;L+=x.lab});const tm=`<div class="muted">Materials ${$$(M)} (${sum?Math.round(M/sum*100):0}%) · Labor ${$$(L)} (${sum?Math.round(L/sum*100):0}%)</div>`;bid.lines.forEach(l=>by[l.cat]=(by[l.cat]||0)+l.cost);
+$("tot").innerHTML=`<div class="muted">Total bid</div><div class="big">${$$(sum)}</div>`+tm+(bid.footprint?`<div class="muted">${$$(sum/bid.footprint)} per sq ft</div>`:"")+"<table style='margin-top:12px'>"+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td>${esc(c)}</td><td class=n>${$$(v)}</td><td class=n>${sum?Math.round(v/sum*100):0}%</td></tr>`).join("")+"</table>"}
 $("add").onclick=()=>{bid.lines.push({desc:"",cat:CATS[0],cost:0});save();lines()};
 $("reset").onclick=()=>{if(confirm("Clear the whole bid?")){bid=blank();save();fill()}};$("print").onclick=()=>window.print();
 $("copy").onclick=()=>navigator.clipboard.writeText(JSON.stringify(bid,null,2));
@@ -31,5 +35,6 @@ function say(t,e){const d=document.createElement("div");d.textContent=t;if(e)d.c
 $("go").onclick=async()=>{const t=$("q").value.trim(),f=$("f").files[0];if(!t&&!f)return;$("go").disabled=true;say("You: "+(t||"[attached "+f.name+"]"));
 try{const r=await AICore.run("bid-ai",{text:t||"Extract the bid from the attached file.",file:f,vars:{current:bid,history:chat.slice(-6).join("\n")}});const j=r.json||{};
 if(j.bid){bid=clean(j.bid);save();fill()}chat.push("User: "+t,"Assistant: "+(j.reply||""));say("Assistant: "+(j.reply||(j.bid?"Bid updated.":"No changes.")));$("q").value="";$("f").value=""}catch(e){say(e.message,1)}$("go").disabled=false};
+$("lean").value=lean;$("lv").textContent=lean;$("lean").oninput=()=>{lean=+$("lean").value;$("lv").textContent=lean;localStorage.setItem("rz.lean",lean);lines();totals()};
 bid=clean(bid);fill();
 </script></body></html>
