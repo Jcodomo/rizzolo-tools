@@ -231,7 +231,7 @@ Never invent values. ${SEC}`,
     return m ? (typeof m.content === "string" ? m.content : (m.content || []).map(x => x.text || "").join("")) : "";
   }
   async function callBridge(p, { system, user, file, history }, signal) {
-    const base = (p.baseUrl || PROVIDER_TYPES.bridge.base).replace(/\/+$/, "");
+    const base = (location.hostname === "127.0.0.1" ? location.origin : (p.baseUrl || PROVIDER_TYPES.bridge.base)).replace(/\/+$/, "");
     const kind = file ? fileKind(file.mediaType) : null;
     if (file && !kind) throw new Error("Unsupported file type " + file.mediaType);
     let res;
