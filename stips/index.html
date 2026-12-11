@@ -27,6 +27,11 @@ function score(){const t=today(),ws=winStart(),inW=d=>!ws||(d&&d>=ws&&d<=t),P={}
   if(!r.complete){if(!r.due)p.noDue++;else if(r.due<t&&(win==="all"||win==="today"||inW(r.due))){p.lateOpen++;p.pts+=days(t,r.due)}}
   else{if(r.done&&inW(r.done)){p.completed++;if(r.due){const g=days(r.done,r.due);if(g>0){p.lateDone++;p.pts+=g}else p.onTime++}else p.noDue++}else if(!r.done&&win==="all"){p.completed++}}});
  return Object.values(P)}
+function lateItems(){const t=today(),ws=winStart(),inW=d=>!ws||(d&&d>=ws&&d<=t),L=[];
+ rows.forEach(r=>{if(!r.due)return;if(!r.complete&&r.due<t&&(win==="all"||win==="today"||inW(r.due)))L.push({person:r.person,task:r.task,loan:r.loan,due:r.due,days:days(t,r.due),state:"Open"});
+  else if(r.complete&&r.done&&inW(r.done)&&r.done>r.due)L.push({person:r.person,task:r.task,loan:r.loan,due:r.due,days:days(r.done,r.due),state:"Done late"})});
+ return L.sort((a,b)=>b.days-a.days)}
+let who="";
 function draw(){const out=$("out");if(!rows.length){out.innerHTML='<div class="card muted">Paste a table above and press Score it.</div>';return}
  const all=score(),sum=k=>all.reduce((a,p)=>a+p[k],0);
  const stat=(n,l,c)=>`<div class="stat"><div class="n" style="color:${c}">${n}</div><div class="l">${l}</div></div>`;
@@ -40,10 +45,14 @@ function draw(){const out=$("out");if(!rows.length){out.innerHTML='<div class="c
  <div class="stats">${stat(sum("lateOpen"),`late and outstanding (${label})`,"#f28b8b")}${stat(sum("lateDone"),"done but late","#fb923c")}${stat(sum("onTime"),"done on time","#22c55e")}${stat(sum("noDue"),"no due date","#7fb0ea")}</div>
  <div class="legend"><span><i style="background:#f28b8b"></i>Late and outstanding</span><span><i style="background:#fb923c"></i>Done but late</span><span><i style="background:#22c55e"></i>Done on time (number above)</span><span><i style="background:#7fb0ea"></i>No due date</span></div>
  ${sec("Active loans","In underwriting and beyond.","active")}${sec("Loans in prep","Setup, working on and disclosures.","prep")}${sec("Closed loans","Frozen record: these deals have closed.","closed")}
- <div class="muted">Late and outstanding = open and past due (late points = days overdue). Done but late = fulfilled after the due date. Nothing counts if it was on time. For Month and Weekly, items count when their due or done date falls in that window; Today and All time look at everything right now.</div><div id="note"></div>`;
+ <div class="muted">Late and outstanding = open and past due (late points = days overdue). Done but late = fulfilled after the due date. Nothing counts if it was on time. For Month and Weekly, items count when their due or done date falls in that window; Today and All time look at everything right now.</div><div id="note"></div>${lateTable()}`;
+ const fe=$("flt");if(fe)fe.onchange=()=>{who=fe.value;draw()};const ex=$("lx");if(ex)ex.onclick=()=>download("late-items.csv",csvOut(lateItems().filter(x=>!who||x.person===who).map(x=>({Person:x.person,Task:x.task,Loan:x.loan,Due:x.due.toISOString().slice(0,10),"Days late":x.days,State:x.state})),["Person","Task","Loan","Due","Days late","State"]));
  $("win").onclick=e=>{const b=e.target.closest("button");if(b){win=b.dataset.w;draw()}};
  $("ai").onclick=async()=>{const n=$("note");n.innerHTML='<div class="card muted">Asking Claude...</div>';const txt=all.map(p=>`${p.name} (${p.stage}): late&outstanding ${p.lateOpen}, done-but-late ${p.lateDone}, on-time ${p.onTime}, no-due ${p.noDue}, completed ${p.completed}, late points ${p.pts}`).join("\n");
   try{const r=await AICore.run("stip-score",{text:txt,vars:{window:label}});n.innerHTML='<div class="card"><div class="out">'+esc(r.text)+"</div></div>"}catch(e){n.innerHTML='<div class="card warn">'+esc(e.message)+"</div>"}}}
+function lateTable(){const all=lateItems(),people=[...new Set(all.map(x=>x.person))].sort(),L=all.filter(x=>!who||x.person===who);if(!all.length)return"";
+ return`<h3>Late items</h3><p class="sub">Every task behind the numbers above, worst first.</p><div class="card"><div class="row" style="margin-bottom:8px"><div style="max-width:240px"><label>Person</label><select id="flt"><option value="">Everyone</option>${people.map(p=>`<option${p===who?" selected":""}>${esc(p)}</option>`).join("")}</select></div><button class="btn ghost" id="lx">Export CSV</button></div>
+ <table><thead><tr><th>Person</th><th>Task</th><th>Loan</th><th>Due</th><th class="n">Days late</th><th>State</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.person)}</td><td>${esc(x.task)}</td><td>${esc(x.loan)}</td><td>${x.due.toLocaleDateString("en-US",{month:"short",day:"numeric"})}</td><td class="n" style="color:${x.days>=5?"#f28b8b":"#fb923c"}">${x.days}</td><td>${x.state}</td></tr>`).join("")}</tbody></table></div>`}
 function load(){rows=norm(parseCSV($("in").value));localStorage.setItem(KEY,$("in").value);draw()}
 $("load").onclick=load;$("clr").onclick=()=>{$("in").value="";localStorage.removeItem(KEY);rows=[];draw()};
 $("f").onchange=async e=>{const f=e.target.files[0];if(f){$("in").value=await f.text();load()}};
