@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stip Score · Rizzolo Tools</title><link rel="stylesheet" href="../app.css">
+<style>
+.win{display:flex;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:3px;width:max-content}.win button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;cursor:pointer;transition:background 160ms var(--ease),color 160ms}.win button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px}.stat .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.stat .l{font-size:12px;color:var(--muted)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.chart{display:flex;gap:16px;align-items:flex-end;overflow-x:auto;padding:8px 4px 4px}.col{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:84px}.bars{display:flex;gap:4px;align-items:flex-end;height:130px}.bar{width:20px;height:100%;background:var(--surface2);border-radius:5px;position:relative;overflow:hidden;display:flex;align-items:flex-end}.bar .f{width:100%;transition:height 220ms var(--ease)}.bar .n{position:absolute;top:2px;left:0;right:0;text-align:center;font-size:11px;font-weight:600;z-index:1}
+.ot{font-size:13px;color:var(--accent);font-weight:700}.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2a3550,#1d6f9e);display:grid;place-items:center;font-weight:700;font-size:13px}.nm{font-size:13px;text-align:center;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sm{font-size:11px;color:var(--muted)}
+h3{font-size:15px;margin:20px 0 4px}.sub{color:var(--muted);font-size:13px;margin:0 0 8px}
+</style></head><body><div class="wrap" style="max-width:1100px">
+<div class="top"><h1>Stip Score</h1><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<div class="card"><div class="row"><div style="flex:3"><label>Paste your conditions / tasks table (CSV or copied from a spreadsheet or monday export)</label><textarea id="in" placeholder="Person, Task, Loan, Due, Done, Status, Stage"></textarea></div></div>
+<div class="row" style="margin-top:12px"><div><input type="file" id="f" accept=".csv,.tsv,.txt"></div><button class="btn ghost" id="tpl">Download template</button><button class="btn ghost" id="smp">Load sample</button><button class="btn ghost" id="clr">Clear</button><button class="btn" id="load">Score it</button></div>
+<div class="muted" style="margin-top:8px">Columns it understands: <b>Person</b> (owner), <b>Task</b> (condition), <b>Loan</b>, <b>Due</b>, <b>Done</b> (date received), <b>Status</b> (Received, Not Required, Requested...), <b>Stage</b> (Active, Prep or Closed). Dates like 9/15/2026 or 2026-09-15. Saved in this browser only.</div></div>
+<div id="out"></div></div>
+<script src="../ai-core.js"></script><script src="../common.js"></script>
+<script>
+const KEY="rz.stips.data";let rows=[],win="month";
+const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}
+const DONE=/received|not required|\bdone\b|complete|cleared|n\/a/i;
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const winStart=()=>{const t=today();if(win==="today"||win==="all")return win==="all"?null:t;if(win==="week"){const d=new Date(t);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}return new Date(t.getFullYear(),t.getMonth(),1)};
+const days=(a,b)=>Math.round((a-b)/864e5);
+function norm(list){return list.map(o=>{const person=pick(o,["person","assignee","owner","assigned to","responsible","name"]),task=pick(o,["task","condition","stip","item","conditions"]),due=toDate(pick(o,["due","due date","due_date"])),done=toDate(pick(o,["done","fulfilled","completed","received","date received","completed date","done date"])),status=pick(o,["status","state"]),stage=(pick(o,["stage","group","phase"])||"active").toLowerCase();
+ const complete=!!done||DONE.test(status);return{person:person||"Unassigned",task,loan:pick(o,["loan","deal","borrower","file"]),due,done:done||(complete?null:null),complete,stage:/clos|fund/.test(stage)?"closed":/prep|setup|work|disclos/.test(stage)?"prep":"active"}}).filter(r=>r.task||r.due)}
+function score(){const t=today(),ws=winStart(),inW=d=>!ws||(d&&d>=ws&&d<=t),P={};
+ rows.forEach(r=>{const k=r.person+"|"+r.stage,p=P[k]||(P[k]={name:r.person,stage:r.stage,lateOpen:0,lateDone:0,onTime:0,noDue:0,completed:0,pts:0});
+  if(!r.complete){if(!r.due)p.noDue++;else if(r.due<t&&(win==="all"||win==="today"||inW(r.due))){p.lateOpen++;p.pts+=days(t,r.due)}}
+  else{if(r.done&&inW(r.done)){p.completed++;if(r.due){const g=days(r.done,r.due);if(g>0){p.lateDone++;p.pts+=g}else p.onTime++}else p.noDue++}else if(!r.done&&win==="all"){p.completed++}}});
+ return Object.values(P)}
+function draw(){const out=$("out");if(!rows.length){out.innerHTML='<div class="card muted">Paste a table above and press Score it.</div>';return}
+ const all=score(),sum=k=>all.reduce((a,p)=>a+p[k],0);
+ const stat=(n,l,c)=>`<div class="stat"><div class="n" style="color:${c}">${n}</div><div class="l">${l}</div></div>`;
+ const mx=k=>Math.max(1,...all.map(p=>p[k]));const mO=mx("lateOpen"),mD=mx("lateDone"),mN=mx("noDue");
+ const ini=n=>n.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase()||"?";
+ const bar=(n,m,c,t)=>`<div class="bar" title="${esc(t)}"><span class="n">${n}</span><div class="f" style="height:${Math.round(n/m*100)}%;background:${c}"></div></div>`;
+ const col=p=>`<div class="col"><div class="ot" title="${p.onTime} done on time">${p.onTime}</div><div class="bars">${bar(p.lateOpen,mO,"#f28b8b","late and outstanding")}${bar(p.lateDone,mD,"#fb923c","done but late")}${bar(p.noDue,mN,"#7fb0ea","no due date")}</div><div class="av">${esc(ini(p.name))}</div><div class="nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sm">${p.completed} done · ${p.pts} late pts</div></div>`;
+ const sec=(t,s,st)=>{const a=all.filter(p=>p.stage===st).sort((x,y)=>y.pts-x.pts);return a.length?`<h3>${t}</h3><p class="sub">${s}</p><div class="card"><div class="chart">${a.map(col).join("")}</div></div>`:""};
+ const label={today:"today",week:"this week",month:"this month",all:"all time"}[win];
+ out.innerHTML=`<div class="row" style="margin:16px 0"><div><div class="win" id="win">${["today","week","month","all"].map(k=>`<button data-w="${k}" class="${k===win?"on":""}">${{today:"Today",week:"Weekly",month:"Month",all:"All time"}[k]}</button>`).join("")}</div></div><button class="btn" id="ai">Coaching notes with Claude</button></div>
+ <div class="stats">${stat(sum("lateOpen"),`late and outstanding (${label})`,"#f28b8b")}${stat(sum("lateDone"),"done but late","#fb923c")}${stat(sum("onTime"),"done on time","#22c55e")}${stat(sum("noDue"),"no due date","#7fb0ea")}</div>
+ <div class="legend"><span><i style="background:#f28b8b"></i>Late and outstanding</span><span><i style="background:#fb923c"></i>Done but late</span><span><i style="background:#22c55e"></i>Done on time (number above)</span><span><i style="background:#7fb0ea"></i>No due date</span></div>
+ ${sec("Active loans","In underwriting and beyond.","active")}${sec("Loans in prep","Setup, working on and disclosures.","prep")}${sec("Closed loans","Frozen record: these deals have closed.","closed")}
+ <div class="muted">Late and outstanding = open and past due (late points = days overdue). Done but late = fulfilled after the due date. Nothing counts if it was on time. For Month and Weekly, items count when their due or done date falls in that window; Today and All time look at everything right now.</div><div id="note"></div>`;
+ $("win").onclick=e=>{const b=e.target.closest("button");if(b){win=b.dataset.w;draw()}};
+ $("ai").onclick=async()=>{const n=$("note");n.innerHTML='<div class="card muted">Asking Claude...</div>';const txt=all.map(p=>`${p.name} (${p.stage}): late&outstanding ${p.lateOpen}, done-but-late ${p.lateDone}, on-time ${p.onTime}, no-due ${p.noDue}, completed ${p.completed}, late points ${p.pts}`).join("\n");
+  try{const r=await AICore.run("stip-score",{text:txt,vars:{window:label}});n.innerHTML='<div class="card"><div class="out">'+esc(r.text)+"</div></div>"}catch(e){n.innerHTML='<div class="card warn">'+esc(e.message)+"</div>"}}}
+function load(){rows=norm(parseCSV($("in").value));localStorage.setItem(KEY,$("in").value);draw()}
+$("load").onclick=load;$("clr").onclick=()=>{$("in").value="";localStorage.removeItem(KEY);rows=[];draw()};
+$("f").onchange=async e=>{const f=e.target.files[0];if(f){$("in").value=await f.text();load()}};
+const COLS="Person,Task,Loan,Due,Done,Status,Stage";
+$("tpl").onclick=()=>download("stips-template.csv",COLS+"\r\nAlex Rivera,Updated paystubs,Smith 123 Main,"+new Date().toISOString().slice(0,10)+",,Requested,Active\r\n");
+$("smp").onclick=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};$("in").value=[COLS,`Alex Rivera,Paystubs,Smith 12 Oak,${d(-6)},,Requested,Active`,`Alex Rivera,Bank statements,Smith 12 Oak,${d(-3)},${d(-1)},Received,Active`,`Alex Rivera,VOE,Lee 9 Pine,${d(-2)},${d(-2)},Received,Active`,`Dana Cole,Appraisal,Lee 9 Pine,${d(-9)},${d(-4)},Received,Active`,`Dana Cole,HOI,Park 5 Elm,${d(2)},,Requested,Prep`,`Dana Cole,Gift letter,Park 5 Elm,,,Not Requested,Prep`,`Sam Ortiz,Title commitment,Cruz 77 Bay,${d(-1)},,Requested,Active`,`Sam Ortiz,CD,Cruz 77 Bay,${d(-20)},${d(-20)},Received,Closed`].join("\n");load()};
+$("in").value=localStorage.getItem(KEY)||"";if($("in").value)load();else draw();
+</script></body></html>

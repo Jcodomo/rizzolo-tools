@@ -80,6 +80,19 @@ If mode is "coach": give concise, practical advice on explaining the FHA 203(k) 
 If mode is "roleplay": stay in character as a {{persona}} ("client" = skeptical buyer, "agent" = resistant listing agent who worries 203(k) is slow and risky). Reply in 1-4 short sentences like a real call, raise realistic objections, and only soften when the loan officer answers well. If there is no history yet, open the conversation in character. Never break character or coach.`,
       user: "{{history}}" },
 
+    { id: "stip-score", name: "Stip Score · coaching notes", tool: "Stip Score", builtin: true, json: false, file: "none",
+      desc: "Turns the lateness numbers into short, fair coaching notes per person and one headline for the team.", contract: "In: the computed lateness table (text). Out: plain-text notes.",
+      system: `You are an operations manager at a mortgage team reviewing a task-lateness report (conditions/stips owed per person). Use ONLY the figures given.
+Write: 1) one headline sentence for the team, 2) up to 5 bullets naming who needs attention and why (late and outstanding counts, days late), 3) one concrete next step per person named. Be fair: note who is improving or has no lateness. Never invent numbers. Plain text, no markdown tables.`,
+      user: "Report window: {{window}}\n\n{{input}}" },
+    { id: "pipeline-review", name: "Pipeline Review · call guide", tool: "Pipeline Review", builtin: true, json: false, file: "none",
+      desc: "Reads loans on the pipeline call and says what to chase first, what is at risk, and what to tell the referral partner.", contract: "In: loan data as JSON text. Out: plain-text guide.",
+      system: `You are a senior loan processor leading a weekly pipeline call. For each loan given, using ONLY the data provided (status columns, conditions, closing date, notes):
+- Risk: High / Medium / Low with one reason.
+- Next actions: up to 3, most urgent first, each naming who should do it when the data says.
+- Partner update: one plain sentence the referral partner could be told.
+Then finish with "Top 3 to chase today" across all loans. Do not invent dates, amounts or statuses. If a loan has a closing date within 14 days and open conditions, call that out. Plain text.`,
+      user: "{{input}}" },
     { id: "trainer-reply", name: "Training Studio · Role-play bot", tool: "Training Studio", builtin: true, json: false, file: "none",
       desc: "Plays the borrower / realtor on a practice call at a chosen difficulty.",
       contract: "In vars: trackLabel, scenarioName, scenarioDesc, difficulty(1-10), history. Out: one short in-character reply.",

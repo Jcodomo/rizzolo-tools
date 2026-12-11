@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pipeline Review · Rizzolo Tools</title><link rel="stylesheet" href="../app.css">
+<style>
+.lay{display:grid;grid-template-columns:1fr 220px;gap:16px;align-items:start}@media(max-width:900px){.lay{grid-template-columns:1fr}}
+h3{font-size:15px;margin:22px 0 6px}.lo{font-size:13px;color:var(--muted);margin:12px 0 6px;display:flex;gap:8px;align-items:center}.lo b{color:var(--ink)}
+.card2{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.sum{display:grid;grid-template-columns:18px minmax(140px,1.4fr) 56px repeat(5,minmax(70px,1fr)) 92px 32px;gap:8px;align-items:center;padding:10px 12px;cursor:pointer;transition:background 160ms var(--ease)}.sum:hover{background:var(--surface2)}
+.caret{color:var(--muted);transition:transform 160ms var(--ease);font-size:11px}.open .caret{transform:rotate(90deg)}
+.nmc{display:flex;flex-direction:column;min-width:0}.nmc b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nmc small{color:var(--muted);font-size:12px}
+.cell{font-size:12px;padding:4px 8px;border-radius:8px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid transparent}
+.cell.done{background:rgba(87,155,252,.16);color:#9cc4ff;border-color:rgba(87,155,252,.35)}.cell.prog{background:rgba(240,179,74,.14);color:#f0b34a;border-color:rgba(240,179,74,.35)}.cell.todo{background:rgba(255,90,90,.12);color:#ff8f8f;border-color:rgba(255,90,90,.3)}
+.cc{font-size:12px;text-align:center}.cc b{font-size:15px}.cc.has b{color:#f0b34a}.cc.clr b{color:var(--accent)}
+.pc{display:flex;flex-direction:column;gap:3px;font-size:12px}.pc i{display:block;height:5px;border-radius:3px;background:var(--surface2);overflow:hidden}.pc i u{display:block;height:100%}.pc.high u{background:var(--accent)}.pc.mid u{background:#f0b34a}.pc.low u{background:#ff5a5a}
+.snz{border:1px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:8px;height:28px;cursor:pointer;transition:color 160ms,border-color 160ms}.snz:hover{color:var(--accent);border-color:var(--accent)}
+.det{display:none;padding:12px 16px 16px;border-top:1px solid var(--line)}.open .det{display:block}
+.grid5{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:12px}
+.cnd{display:grid;grid-template-columns:1fr 200px 32px 32px;gap:8px;align-items:center;margin-bottom:6px}.cnd .ta{grid-column:1/-1;display:none}.cnd.ed .ta{display:block}
+.mini{height:32px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);cursor:pointer}.mini:hover{color:var(--ink)}
+.meta{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:12px}.meta b{color:var(--ink)}
+.side{position:sticky;top:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13px}.side h4{margin:0 0 8px;font-size:14px}.sr{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.sr button{border:0;background:transparent;color:var(--brand);cursor:pointer}
+.prog{font-size:13px;color:var(--muted)}.ai{margin-top:12px;padding:12px;border-radius:10px;background:var(--surface2);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.gh{display:grid;grid-template-columns:18px minmax(140px,1.4fr) 56px repeat(5,minmax(70px,1fr)) 92px 32px;gap:8px;font-size:11px;color:var(--muted);padding:0 12px 4px}
+@media(max-width:1000px){.sum,.gh{grid-template-columns:18px 1fr 56px repeat(5,60px) 80px 32px}}
+</style></head><body><div class="wrap" style="max-width:1180px">
+<div class="top"><h1>Pipeline Review</h1><span class="prog" id="prog"></span><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<details class="card" id="imp"><summary>Load or update your pipeline</summary><div style="margin-top:12px"><textarea id="in" placeholder="Loan, LO, Bucket, Stage, Closing, Appraisal, HOI, Title, CD, Locked, Conditions"></textarea>
+<div class="row" style="margin-top:12px"><div><input type="file" id="f" accept=".csv,.tsv,.txt"></div><button class="btn ghost" id="tpl">Template</button><button class="btn ghost" id="smp">Sample</button><button class="btn ghost" id="exp">Export CSV</button><button class="btn ghost" id="clr">Clear</button><button class="btn" id="load">Load pipeline</button></div>
+<div class="muted" style="margin-top:8px"><b>Bucket</b>: Weekly, Monthly, Setup or Working. <b>Conditions</b>: <code>Updated paystubs=Requested; Bank statements=Received / In One Drive</code> (status optional). <b>Locked</b>: yes/no. Loading replaces the current list. Everything you edit here saves in this browser; use Export CSV to keep a copy.</div></div></details>
+<div class="row" style="margin-bottom:16px"><button class="btn" id="aiall">Call guide from Claude</button><label style="margin:0;display:flex;gap:8px;align-items:center;flex:none"><input type="checkbox" id="hide" style="width:auto"> Hide loans with no open work</label></div><div id="aiout"></div>
+<div class="lay"><div id="body"></div><aside class="side" id="side"></aside></div></div>
+<script src="../ai-core.js"></script><script src="../common.js"></script>
+<script>
+const K="rz.pipe.deals",KS="rz.pipe.snz";let deals=JSON.parse(localStorage.getItem(K)||"[]"),opened=new Set(),reviewed=new Set(),snz={};
+const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}
+const CONDS=["Not Requested","Requested","Need Reviewed","Can't Obtain / Doesn't Exist","Received / In One Drive","Not Required"],DONE=["Received / In One Drive","Not Required"];
+const LABELS={appraisal:["Not Ordered","Ordered","Scheduled","Received","Waiver"],hoi:["Not Requested","Requested","Quote Received","Done"],title:["Not Ordered","Ordered","Clear to Close","Done"],cd:["Not Sent","Sent","Needs Correction","Signed"]};
+const BUCKETS=[["weekly","Weekly targets"],["monthly","This month"],["setup","Setup milestone"],["working","Working on"]],DROP=new Set(["CLEARED","SCHEDULED","CLOSED / FUNDED"]);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const save=()=>localStorage.setItem(K,JSON.stringify(deals));
+const todayS=()=>new Date().toISOString().slice(0,10);
+(function(){try{const r=JSON.parse(localStorage.getItem(KS)||"{}");snz=r.date===todayS()?r.ids||{}:{}}catch(_){}})();
+const saveSnz=()=>localStorage.setItem(KS,JSON.stringify({date:todayS(),ids:snz}));
+function cellState(f,v){if(f==="lock")return v?"done":"todo";const s=String(v||"").toUpperCase().trim();if(!s)return"todo";let d=false;
+ if(f==="appraisal")d=/RECEIVED|RECIEVED|\bDONE\b|WAIVER/.test(s);else if(f==="hoi")d=s==="DONE";else if(f==="title")d=/DONE/.test(s);else if(f==="cd")d=s==="SIGNED";
+ if(d)return"done";if(/^NOT |NEED|UNRQ|STUCK|ON HOLD|ISSUE|NOT READY/.test(s))return"todo";return"prog"}
+const sc=s=>s==="done"?1:s==="prog"?.5:0;
+const openConds=x=>x.conditions.filter(c=>!DONE.includes(c.status));
+function pct(x){const n=sc(cellState("appraisal",x.appraisal))+sc(cellState("hoi",x.hoi))+sc(cellState("title",x.title))+sc(cellState("lock",x.lock))+sc(cellState("cd",x.cd));return Math.round(n/(5+openConds(x).length/3)*100)}
+const pc=p=>p>=80?"high":p>=40?"mid":"low";
+function bucketOf(s){s=String(s||"").toLowerCase();return/week/.test(s)?"weekly":/month/.test(s)?"monthly":/setup|set up|milestone/.test(s)?"setup":"working"}
+function parseConds(t){return String(t||"").split(/[;|\n]/).map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.lastIndexOf("=");const name=i>0?s.slice(0,i).trim():s,st=i>0?s.slice(i+1).trim():"Not Requested";return{id:uid(),name,status:st,note:""}})}
+function fromRows(list){return list.map(o=>({id:uid(),name:pick(o,["loan","name","borrower","deal"]),lo:pick(o,["lo","loan officer","officer","owner"])||"Unassigned",bucket:bucketOf(pick(o,["bucket","section","group"])),stage:pick(o,["stage","status"]),closing:pick(o,["closing","closing date","close date"]),loanNo:pick(o,["loan no","loan #","loan number"]),amount:pick(o,["amount","loan amount"]),
+ appraisal:pick(o,["appraisal"]),hoi:pick(o,["hoi"]),title:pick(o,["title"]),cd:pick(o,["cd"]),lock:/^(y|yes|true|1|x|locked)/i.test(pick(o,["locked","lock"])),conditions:parseConds(pick(o,["conditions","stips"])),partner:pick(o,["partner update","partner"]),team:pick(o,["team update","team","notes"])})).filter(d=>d.name)}
+const COLS=["Loan","LO","Bucket","Stage","Closing","Loan No","Amount","Appraisal","HOI","Title","CD","Locked","Conditions","Partner Update","Team Update"];
+function toCSV(){return csvOut(deals.map(d=>({Loan:d.name,LO:d.lo,Bucket:d.bucket,Stage:d.stage,Closing:d.closing,"Loan No":d.loanNo,Amount:d.amount,Appraisal:d.appraisal,HOI:d.hoi,Title:d.title,CD:d.cd,Locked:d.lock?"yes":"no",Conditions:d.conditions.map(c=>c.name+"="+c.status).join("; "),"Partner Update":d.partner,"Team Update":d.team})),COLS)}
+const cell=(f,v)=>`<span class="cell ${cellState(f,v)}" title="${esc(f==="lock"?(v?"Locked":"Not locked"):v||"Not set")}">${esc(f==="lock"?(v?"Locked":"Unlocked"):v||"-")}</span>`;
+function fmtClose(s){const d=toDate(s);return d?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):esc(s||"")}
+function sel(f,id,cur){const o=LABELS[f].slice();if(cur&&!o.includes(cur))o.unshift(cur);return`<select data-f="${f}" data-id="${id}"><option value=""></option>${o.map(l=>`<option${l===cur?" selected":""}>${esc(l)}</option>`).join("")}</select>`}
+function card(x){const p=pct(x),oc=openConds(x).length,sub=[x.stage,x.closing?fmtClose(x.closing):""].filter(Boolean).map(esc).join(" · ");
+ const cnds=x.conditions.slice().sort((a,b)=>CONDS.indexOf(a.status)-CONDS.indexOf(b.status)).map(c=>`<div class="cnd" data-c="${c.id}"><span>${esc(c.name)}</span><select data-cs="${c.id}" data-id="${x.id}">${(CONDS.includes(c.status)?CONDS:[c.status,...CONDS]).map(l=>`<option${l===c.status?" selected":""}>${esc(l)}</option>`).join("")}</select><button class="mini" data-note="${c.id}" title="Note">N</button><button class="mini" data-rm="${c.id}" data-id="${x.id}" title="Remove">x</button><textarea class="ta" data-cn="${c.id}" data-id="${x.id}" placeholder="Condition note">${esc(c.note||"")}</textarea></div>`).join("")||'<div class="muted">No conditions.</div>';
+ const meta=[x.loanNo&&`<span><b>Loan #</b> ${esc(x.loanNo)}</span>`,x.amount&&`<span><b>Amount</b> ${esc(x.amount)}</span>`].filter(Boolean).join("");
+ return`<div class="card2${opened.has(x.id)?" open":""}" data-id="${x.id}"><div class="sum" data-tog><span class="caret">&#9654;</span><span class="nmc"><b>${esc(x.name)}</b>${sub?`<small>${sub}</small>`:""}</span><span class="cc ${oc?"has":"clr"}"><b>${oc}</b><br>cond</span>${cell("appraisal",x.appraisal)}${cell("hoi",x.hoi)}${cell("title",x.title)}${cell("lock",x.lock)}${cell("cd",x.cd)}<span class="pc ${pc(p)}"><span>${p}%</span><i><u style="width:${p}%"></u></i></span><button class="snz" data-snz="${x.id}" title="Done for today">&#10003;</button></div>
+ <div class="det">${meta?`<div class="meta">${meta}</div>`:""}<div class="grid5">${["appraisal","hoi","title","cd"].map(f=>`<div><label>${{appraisal:"Appraisal",hoi:"HOI",title:"Title",cd:"CD"}[f]}</label>${sel(f,x.id,x[f])}</div>`).join("")}<div><label>Locked</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);font-weight:400"><input type="checkbox" data-lock="${x.id}" style="width:auto"${x.lock?" checked":""}> Rate locked</label></div><div><label>Closing date</label><input data-f="closing" data-id="${x.id}" value="${esc(x.closing||"")}"></div></div>
+ <label>Conditions</label>${cnds}<div class="row" style="margin:8px 0 12px"><input data-addin="${x.id}" placeholder="Add a condition, e.g. Updated paystubs"><button class="btn ghost" data-add="${x.id}">Add</button></div>
+ <div class="grid5" style="grid-template-columns:1fr 1fr"><div><label>Partner update (what the referral partner sees)</label><textarea data-f="partner" data-id="${x.id}">${esc(x.partner||"")}</textarea></div><div><label>Team update (overall note)</label><textarea data-f="team" data-id="${x.id}">${esc(x.team||"")}</textarea></div></div>
+ <button class="btn ghost" data-ai="${x.id}">Ask Claude about this loan</button><div class="ai" data-aio="${x.id}" hidden></div></div></div>`}
+function visible(){return deals.filter(d=>!DROP.has(String(d.stage||"").toUpperCase().trim())&&!snz[d.id]).filter(d=>!$("hide").checked||openConds(d).length||pct(d)<100)}
+function draw(){const v=visible();let html="";
+ BUCKETS.forEach(([k,t])=>{const a=v.filter(d=>d.bucket===k);if(!a.length)return;html+=`<h3>${t} <span class="muted">${a.length}</span></h3><div class="gh"><span></span><span>Loan</span><span>Cond</span><span>Appraisal</span><span>HOI</span><span>Title</span><span>Locked</span><span>CD</span><span>Done</span><span></span></div>`;
+  const g={};a.forEach(d=>(g[d.lo]=g[d.lo]||[]).push(d));Object.keys(g).sort((x,y)=>g[x].length-g[y].length||x.localeCompare(y)).forEach(lo=>{html+=`<div class="lo"><b>${esc(lo)}</b> ${g[lo].length} loan${g[lo].length>1?"s":""}</div>`+g[lo].map(card).join("")})});
+ $("body").innerHTML=html||'<div class="card muted">No loans to review. Load your pipeline above, or everything is parked as done for today.</div>';
+ const ids=Object.keys(snz);$("side").innerHTML=`<h4>Done today <span class="muted">${ids.length}</span></h4>`+(ids.length?ids.map(i=>`<div class="sr"><span>${esc(snz[i])}</span><button data-un="${i}">Put back</button></div>`).join(""):'<div class="muted">Press the check on a loan when you finish it. It moves here and clears itself tomorrow.</div>');
+ $("prog").textContent=v.length||ids.length?`Reviewed ${[...reviewed].filter(i=>v.some(d=>d.id===i)).length + ids.length} of ${v.length+ids.length}`:""}
+const D=id=>deals.find(d=>d.id===id);
+$("body").addEventListener("click",e=>{const t=e.target,c=t.closest(".card2");if(!c)return;const id=c.dataset.id,d=D(id);
+ if(t.dataset.snz){snz[id]=d.name;saveSnz();const all=[...document.querySelectorAll(".card2")],i=all.indexOf(c),nx=all[i+1];draw();if(nx){opened.add(nx.dataset.id);reviewed.add(nx.dataset.id);draw();const el=document.querySelector(`.card2[data-id="${nx.dataset.id}"]`);el&&el.scrollIntoView({block:"center",behavior:"smooth"})}return}
+ if(t.dataset.note){t.closest(".cnd").classList.toggle("ed");return}
+ if(t.dataset.rm){d.conditions=d.conditions.filter(x=>x.id!==t.dataset.rm);save();draw();return}
+ if(t.dataset.add){const i=c.querySelector("[data-addin]");if(i.value.trim()){d.conditions.push({id:uid(),name:i.value.trim(),status:"Not Requested",note:""});save();draw()}return}
+ if(t.dataset.ai){const o=c.querySelector("[data-aio]");o.hidden=false;o.textContent="Asking Claude...";AICore.run("pipeline-review",{text:JSON.stringify(slim(d))}).then(r=>o.textContent=r.text).catch(x=>o.textContent=x.message);return}
+ if(t.closest("[data-tog]")&&!t.closest("select,input,button")){opened.has(id)?opened.delete(id):(opened.add(id),reviewed.add(id));c.classList.toggle("open");$("prog").textContent="";draw()}});
+$("body").addEventListener("change",e=>{const t=e.target,id=t.dataset.id||t.dataset.lock,d=D(id);if(!d)return;
+ if(t.dataset.f){d[t.dataset.f]=t.value}else if(t.dataset.lock){d.lock=t.checked}else if(t.dataset.cs){d.conditions.find(c=>c.id===t.dataset.cs).status=t.value}else if(t.dataset.cn){d.conditions.find(c=>c.id===t.dataset.cn).note=t.value;save();return}else return;save();draw()});
+$("side").addEventListener("click",e=>{const i=e.target.dataset.un;if(i){delete snz[i];saveSnz();draw()}});
+const slim=d=>({loan:d.name,lo:d.lo,stage:d.stage,closing:d.closing,appraisal:d.appraisal,hoi:d.hoi,title:d.title,cd:d.cd,locked:d.lock,open_conditions:openConds(d).map(c=>c.name+" ["+c.status+"]"+(c.note?" note: "+c.note:"")),partner_update:d.partner,team_update:d.team});
+$("aiall").onclick=async()=>{const v=visible();if(!v.length)return;$("aiout").innerHTML='<div class="card muted">Asking Claude...</div>';try{const r=await AICore.run("pipeline-review",{text:JSON.stringify(v.slice(0,40).map(slim))});$("aiout").innerHTML='<div class="card"><div class="out">'+esc(r.text)+"</div></div>"}catch(e){$("aiout").innerHTML='<div class="card warn">'+esc(e.message)+"</div>"}};
+$("hide").onchange=draw;
+function loadText(t){deals=fromRows(parseCSV(t));save();opened.clear();reviewed.clear();$("imp").open=!deals.length;draw()}
+$("load").onclick=()=>loadText($("in").value);$("f").onchange=async e=>{const f=e.target.files[0];if(f){$("in").value=await f.text();loadText($("in").value)}};
+$("exp").onclick=()=>download("pipeline.csv",toCSV());$("clr").onclick=()=>{if(confirm("Clear the whole pipeline in this browser?")){deals=[];save();$("in").value="";draw()}};
+$("tpl").onclick=()=>download("pipeline-template.csv",COLS.join(",")+"\r\nSmith - 12 Oak St,Alex Rivera,Weekly,Underwriting,"+todayS()+",1001,$410000,Received,Done,Done,Not Sent,no,\"Updated paystubs=Requested; VOE=Received / In One Drive\",,\r\n");
+$("smp").onclick=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};$("in").value=[COLS.join(","),
+`Smith - 12 Oak St,Alex Rivera,Weekly,Underwriting,${d(5)},1001,$410000,Received,Done,Ordered,Not Sent,yes,"Updated paystubs=Requested; VOE=Received / In One Drive; Gift letter=Need Reviewed",Waiting on paystubs,Chase paystubs today`,
+`Lee - 9 Pine Rd,Alex Rivera,Monthly,Processing,${d(21)},1002,$325000,Ordered,Requested,Not Ordered,Not Sent,no,Bank statements=Not Requested,,`,
+`Park - 5 Elm Ct,Dana Cole,Setup,Setup,${d(35)},1003,$280000,,,,,no,,,`,
+`Cruz - 77 Bay Ave,Dana Cole,Working,Disclosures,${d(14)},1004,$505000,Received,Done,Done,Sent,yes,Title commitment=Received / In One Drive,Ready for CD,`].join("\n");loadText($("in").value)};
+$("imp").open=!deals.length;draw();
+</script></body></html>
