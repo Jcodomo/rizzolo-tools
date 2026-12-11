@@ -208,6 +208,14 @@ $("asstLocal").onchange = e => { cfg.settings.assistantUseLocal = e.target.check
 $("drLocal").onchange = e => { cfg.settings.docReviewUseLocal = e.target.checked; persist(); };
 $("reset").onclick = () => { if (confirm("Delete everything?")) { cfg = A.blank(); persist(); init(); } };
 
+function seedBridge() {
+  if (cfg.providers.some(p => p.type === "bridge")) return;
+  const t = A.PROVIDER_TYPES.bridge, id = A.uid();
+  cfg.providers.unshift({ id, type: "bridge", name: "Claude (my login)", apiKey: "", baseUrl: t.base, model: t.model, enabled: true });
+  cfg.defaultProviderId = id;
+  Object.assign(cfg.settings, { organizerUseLocal: true, assistantUseLocal: true, docReviewUseLocal: true });
+  persist();
+}
 function seedClaude() {
   if (localStorage.getItem(A.LS)) return;
   const t = A.PROVIDER_TYPES.anthropic, id = A.uid();
@@ -217,6 +225,6 @@ function seedClaude() {
   persist(); $("seedNote").style.display = "block";
 }
 function init() { $("remember").checked = cfg.settings.rememberKeys; $("orgLocal").checked = !!cfg.settings.organizerUseLocal; $("asstLocal").checked = !!cfg.settings.assistantUseLocal; $("drLocal").checked = !!cfg.settings.docReviewUseLocal; renderConns(); }
-seedClaude(); init();
+seedClaude(); seedBridge(); init();
 </script>
 </body></html>

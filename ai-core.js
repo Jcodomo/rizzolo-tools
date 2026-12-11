@@ -129,6 +129,7 @@ Never invent values. ${SEC}`,
     anthropic: { label: "Anthropic (Claude)", base: "https://api.anthropic.com", model: "claude-opus-5-5", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"], files: ["pdf", "image"], keyHint: "sk-ant-..." },
     gemini: { label: "Google Gemini", base: "https://generativelanguage.googleapis.com", model: "gemini-2.5-flash", models: ["gemini-2.5-flash", "gemini-2.5-pro"], files: ["pdf", "image"], keyHint: "AIza..." },
     openai: { label: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-5", models: ["gpt-5", "gpt-5-mini"], files: ["pdf", "image"], keyHint: "sk-..." },
+    bridge: { label: "Claude (my login via local bridge, no API key)", base: "http://127.0.0.1:8799", model: "claude-sonnet-5-5", models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"], files: ["pdf", "image"], keyHint: "not needed" },
     compat: { label: "OpenAI-compatible (OpenRouter, Ollama, LM Studio, Groq...)", base: "http://localhost:11434/v1", model: "", models: [], files: ["image"], keyHint: "key (optional for local)" },
   };
 
@@ -229,8 +230,25 @@ Never invent values. ${SEC}`,
     const m = ((data.choices || [])[0] || {}).message;
     return m ? (typeof m.content === "string" ? m.content : (m.content || []).map(x => x.text || "").join("")) : "";
   }
+  async function callBridge(p, { system, user, file, history }, signal) {
+    const base = (p.baseUrl || PROVIDER_TYPES.bridge.base).replace(/\/+$/, "");
+    const kind = file ? fileKind(file.mediaType) : null;
+    if (file && !kind) throw new Error("Unsupported file type " + file.mediaType);
+    let res;
+    try {
+      res = await fetch(base + "/ask", { method: "POST", headers: { "content-type": "application/json" }, signal,
+        body: JSON.stringify({ system, user, history: (history || []).filter(m => m && m.content), file: file ? { mediaType: file.mediaType, base64: file.base64 } : null, model: p.model }) });
+    } catch (e) {
+      if (e && e.name === "AbortError") throw e;
+      throw new Error("Can't reach the Claude bridge. Start it (run bridge/start-bridge.cmd) and try again.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(p.name + ": " + String(data.error || "HTTP " + res.status).slice(0, 300));
+    return data.text || "";
+  }
   async function callProvider(p, args, signal) {
     if (!p) throw new Error("No AI connection set up yet - add one in AI Connections");
+    if (p.type === "bridge") return callBridge(p, args, signal);
     if (!p.apiKey && p.type !== "compat") throw new Error('Connection "' + p.name + '" has no API key');
     const req = buildRequest(p, args);
     const res = await fetch(req.url, { method: "POST", headers: req.headers, body: JSON.stringify(req.body), signal });
