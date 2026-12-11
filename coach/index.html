@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>203(k) Coach · Rizzolo Tools</title><link rel="stylesheet" href="../app.css"></head><body><div class="wrap"><div class="top"><h1>203(k) Coach</h1><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<div class="card"><div class="row"><label>Mode <select id="mode"><option value="coach">Coach me</option><option value="roleplay">Role-play</option></select></label><label>Talking to <select id="persona"><option value="client">Buyer (client)</option><option value="agent">Listing agent</option></select></label><button id="rst">Restart</button></div></div>
+<div id="log"></div>
+<div class="card"><textarea id="q" placeholder="Type your message (Ctrl+Enter to send)"></textarea><div class="row" style="margin-top:12px"><button id="go" class="primary">Send</button></div></div>
+</div><script src="../ai-core.js"></script><script src="../common.js"></script><script>const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}</script>
+<script>
+let hist=[],busy=false;
+function draw(){const m=$("mode").value,p=$("persona").value;$("log").innerHTML=hist.length?hist.map(x=>`<div class="msg ${x.role==="user"?"u":x.err?"a e":"a"}">${esc(x.content)}</div>`).join(""):`<div class="card">${esc(m==="coach"?(p==="agent"?'Ask how to answer a listing agent, e.g. "they said 203k takes too long, what do I say?"':'Ask how to explain the 203k to a buyer, e.g. "how do I pitch the down payment?"'):(p==="agent"?"You are the buyer's agent. I will play a resistant listing agent and open.":"You are the agent. I will play a skeptical buyer and open."))}</div>`}
+async function call(){busy=true;$("go").disabled=true;const t=hist.filter(x=>!x.err).map(x=>(x.role==="user"?"You: ":"Bot: ")+x.content).join("\n")||"(start)";
+try{const r=await AICore.run("k203-bot",{text:t,vars:{mode:$("mode").value,persona:$("persona").value,history:t}});hist.push({role:"assistant",content:r.text||"(no reply)"})}catch(e){hist.push({role:"assistant",content:"Error: "+(e.message||e),err:true})}
+busy=false;$("go").disabled=false;draw()}
+function reset(){hist=[];draw();if($("mode").value==="roleplay")call()}
+$("go").onclick=()=>{const t=$("q").value.trim();if(!t||busy)return;hist.push({role:"user",content:t});$("q").value="";draw();call()};
+$("q").onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("go").click()};
+$("mode").onchange=$("persona").onchange=$("rst").onclick=reset;draw();
+</script></body></html>

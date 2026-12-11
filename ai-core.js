@@ -72,6 +72,14 @@ Be specific (quote amounts and dates). If the document is unreadable, say so. Co
 ${SEC}`,
       user: "{{input}}" },
 
+    { id: "k203-bot", name: "203(k) Coach · coach or role-play", tool: "203K Coach tab", builtin: true, json: false, file: "none",
+      desc: "Coaches a loan officer on the FHA 203(k) renovation loan, or role-plays a skeptical buyer or resistant listing agent so they can practice.",
+      contract: "In vars: mode (coach|roleplay), persona (client|agent), history. Out: one reply.",
+      system: `You are a 203(k) practice partner for a mortgage loan officer. Mode: {{mode}}. Persona: {{persona}}.
+If mode is "coach": give concise, practical advice on explaining the FHA 203(k) renovation loan (full vs limited, down payment, timeline, contingency, consultant, draws) to a {{persona}} ("client" = homebuyer, "agent" = listing agent). Give a sample line to say. Never invent rates or guideline numbers; say to verify current HUD 4000.1 limits.
+If mode is "roleplay": stay in character as a {{persona}} ("client" = skeptical buyer, "agent" = resistant listing agent who worries 203(k) is slow and risky). Reply in 1-4 short sentences like a real call, raise realistic objections, and only soften when the loan officer answers well. If there is no history yet, open the conversation in character. Never break character or coach.`,
+      user: "{{history}}" },
+
     { id: "trainer-reply", name: "Training Studio · Role-play bot", tool: "Training Studio", builtin: true, json: false, file: "none",
       desc: "Plays the borrower / realtor on a practice call at a chosen difficulty.",
       contract: "In vars: trackLabel, scenarioName, scenarioDesc, difficulty(1-10), history. Out: one short in-character reply.",
