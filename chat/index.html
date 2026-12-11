@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Assistant · Rizzolo Tools</title><link rel="stylesheet" href="../app.css"></head><body><div class="wrap"><div class="top"><h1>AI Assistant</h1><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<details class="card"><summary>Company guidelines (stored in this browser)</summary><div style="margin-top:12px"><textarea id="gl" placeholder="Paste program guidelines the assistant should answer from"></textarea></div></details>
+<div id="log"></div>
+<div class="card"><textarea id="q" placeholder="Ask about DU findings, scenarios, guidelines"></textarea><div class="row" style="margin-top:12px"><div><input type="file" id="f" accept="application/pdf,image/*"></div><button class="btn ghost" id="clr">Clear chat</button><button class="btn ghost" id="exp">Export</button><button class="btn" id="go">Send</button></div></div>
+</div><script src="../ai-core.js"></script><script src="../common.js"></script><script>const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}</script>
+<script>
+let hist=JSON.parse(sessionStorage.getItem("rz.chat")||"[]");$("gl").value=localStorage.getItem(GL)||"";$("gl").oninput=()=>localStorage.setItem(GL,$("gl").value);
+function draw(){$("log").innerHTML=hist.map(m=>`<div class="msg ${m.role==="user"?"u":m.err?"a e":"a"}">${esc(m.content)}</div>`).join("");sessionStorage.setItem("rz.chat",JSON.stringify(hist.slice(-40)))}
+$("go").onclick=async()=>{const t=$("q").value.trim();if(!t)return;const f=$("f").files[0],h=hist.filter(m=>!m.err);hist.push({role:"user",content:t+(f?`\n[attached: ${f.name}]`:"")});$("q").value="";$("f").value="";draw();$("go").disabled=true;
+try{const r=await AICore.run("assistant-chat",{text:t,file:f,history:h,vars:{guidelines:$("gl").value||"(none provided)"}});hist.push({role:"assistant",content:r.text||"(no reply)"})}catch(e){hist.push({role:"assistant",content:e.message,err:1})}$("go").disabled=false;draw()};
+$("q").onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("go").click()};
+$("clr").onclick=()=>{hist=[];draw()};$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([hist.map(m=>m.role.toUpperCase()+": "+m.content).join("\n\n")],{type:"text/plain"}));a.download="chat.txt";a.click()};draw();
+</script></body></html>

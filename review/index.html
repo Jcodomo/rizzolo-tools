@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Document Review · Rizzolo Tools</title><link rel="stylesheet" href="../app.css"></head><body><div class="wrap"><div class="top"><h1>Document Review</h1><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<div class="card"><div class="drop" id="dz">Drop a PDF or image here, or choose a file<input type="file" id="f" accept="application/pdf,image/*" hidden></div><div class="muted" id="fn" style="margin-top:8px"></div>
+<label style="margin-top:12px">Question (optional)</label><input id="q" placeholder="e.g. Any large deposits?"><div class="row" style="margin-top:12px"><button class="btn" id="go" disabled>Review</button><button class="btn ghost" id="cp">Copy</button></div></div>
+<div class="card out" id="out" style="display:none"></div>
+</div><script src="../ai-core.js"></script><script src="../common.js"></script><script>const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}</script>
+<script>
+let file=null;dropzone($("dz"),$("f"),fs=>{file=fs[0];$("fn").textContent=file?file.name+" ("+Math.round(file.size/1024)+" KB)":"";$("go").disabled=!file});
+$("go").onclick=async()=>{const o=$("out");o.style.display="block";o.textContent="Reviewing…";$("go").disabled=true;try{const r=await AICore.run("doc-review",{text:$("q").value||"Review this document.",file,vars:{guidelines:localStorage.getItem(GL)||"(none provided)"}});o.textContent=r.text}catch(e){o.textContent=e.message}$("go").disabled=!file};
+$("cp").onclick=()=>navigator.clipboard.writeText($("out").textContent);
+</script></body></html>

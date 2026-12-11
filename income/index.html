@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bank Statement Income · Rizzolo Tools</title><link rel="stylesheet" href="../app.css"></head><body><div class="wrap"><div class="top"><h1>Bank Statement Income</h1><a href="../">Home</a><a href="../connections/">AI Connections</a></div><div id="warn" class="card warn" style="display:none"></div>
+<div class="card"><div class="drop" id="dz">Drop business bank statements (PDF or image), or choose files<input type="file" id="f" multiple accept="application/pdf,image/*" hidden></div>
+<div class="row" style="margin-top:12px"><div><label>Expense ratio %</label><input id="ratio" type="number" min="0" max="100" value="50"></div><button class="btn ghost" id="clr">Clear</button></div></div>
+<div class="card" id="tb" style="display:none"></div><div class="card" id="res" style="display:none"></div>
+</div><script src="../ai-core.js"></script><script src="../common.js"></script><script>const w=needKey();if(w){$("warn").innerHTML=w;$("warn").style.display="block"}</script>
+<script>
+let rows=[];const $$=n=>"$"+Math.round(n).toLocaleString();
+function calc(){const ok=rows.filter(r=>r.s);if(!ok.length){$("res").style.display="none";return}const k=1-(+$("ratio").value||0)/100,N=ok.length,dep=ok.reduce((a,r)=>a+(+r.s.total_deposits||0),0),tr=ok.reduce((a,r)=>a+(+r.s.transfer_total||0),0);
+$("res").style.display="block";$("res").innerHTML=`<div class="row"><div><div class="muted">Qualifying monthly income</div><div class="big">${$$(dep*k/N)}</div></div><div><div class="muted">Worst case (transfers removed)</div><div class="big">${$$((dep-tr)*k/N)}</div></div></div><div class="muted" style="margin-top:8px">${N} statement${N>1?"s":""} · deposits ${$$(dep)} · transfers ${$$(tr)} · ratio ${(+$("ratio").value||0)}%</div>`}
+function draw(){$("tb").style.display=rows.length?"block":"none";$("tb").innerHTML="<table><tr><th>File</th><th>Period</th><th>Bank</th><th class=n>Deposits</th><th class=n>Transfers</th><th>Notes</th></tr>"+rows.map((r,i)=>{const s=r.s;return`<tr><td>${esc(r.name)}</td>`+(s?`<td>${esc(s.statement_month)}/${esc(s.statement_year)}</td><td>${esc(s.bank)} ${esc(s.account_last4||"")}</td><td class=n>${$$(+s.total_deposits||0)}</td><td class=n>${$$(+s.transfer_total||0)}</td><td>${esc(s.issues||s.confidence||"")}</td>`:`<td colspan=5 class="${r.err?"warn":"muted"}">${esc(r.err||"Reading…")}</td>`)+`<td><button class="btn ghost" data-i="${i}">Remove</button></td></tr>`}).join("")+"</table>";
+$("tb").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.i,1);draw();calc()});calc()}
+dropzone($("dz"),$("f"),async fs=>{for(const f of fs){const r={name:f.name};rows.push(r);draw();try{r.s=(await AICore.run("bs-income",{file:f})).json.statement}catch(e){r.err=e.message}draw()}});
+$("ratio").oninput=calc;$("clr").onclick=()=>{rows=[];draw()};
+</script></body></html>
